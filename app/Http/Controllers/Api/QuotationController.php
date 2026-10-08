@@ -502,36 +502,41 @@ class QuotationController extends Controller
             ];
 
             // asignar usuario
-            if ($department_id == 1) { // SEO DEPT
-                $stephanieId = 2733; // Stephanie, temporal
-                $users_auto_assigned_quotes = Setting::where('key', 'users_auto_assigned_quotes')->first()->value;
-                $userIds = array_map('intval', json_decode($users_auto_assigned_quotes));
-                $userIds[] = $stephanieId;
-            } elseif ($department_id == 2) { // AGT DEPT
-                $users = User::select('id')
-                    ->where('department_id', $department_id)
-                    ->where('status', 'active')
-                    ->get()
-                ;
-                $userIds = $users->pluck('id');
-                // $userIds[] = 2733; // temporalmente a stephanie
-            }
-            $indexFile = 'current_index_contact_dpto_' . $department_id . '.txt';
-            $currentIndex = (int)Storage::get($indexFile);
-            if ($currentIndex >= count($userIds)) {
-                $currentIndex = 0;
-            }
-            $selectedUserId = $userIds[$currentIndex];
-            $currentIndex++;
-            Storage::put($indexFile, $currentIndex);
-
-            /* se comentó estp porque no se recuerda porque se hizo
-            if ($customer_type == 'I’m an Individual / Private Person') {
-                $inquiry_data['assigned_user_id'] = 2731; // asignar a felipe
+            if ($subject == 'Report suspected fraud or brand impersonation') {
+                $user_larias_id = 31; // Asignado a Luis Arias
+                $selectedUserId = $user_larias_id;
             } else {
-                $inquiry_data['assigned_user_id'] = $selectedUserId;
+                if ($department_id == 1) { // SEO DEPT
+                    $stephanieId = 2733; // Stephanie, temporal
+                    $users_auto_assigned_quotes = Setting::where('key', 'users_auto_assigned_quotes')->first()->value;
+                    $userIds = array_map('intval', json_decode($users_auto_assigned_quotes));
+                    $userIds[] = $stephanieId;
+                } elseif ($department_id == 2) { // AGT DEPT
+                    $users = User::select('id')
+                        ->where('department_id', $department_id)
+                        ->where('status', 'active')
+                        ->get()
+                    ;
+                    $userIds = $users->pluck('id');
+                    // $userIds[] = 2733; // temporalmente a stephanie
+                }
+                $indexFile = 'current_index_contact_dpto_' . $department_id . '.txt';
+                $currentIndex = (int)Storage::get($indexFile);
+                if ($currentIndex >= count($userIds)) {
+                    $currentIndex = 0;
+                }
+                $selectedUserId = $userIds[$currentIndex];
+                $currentIndex++;
+                Storage::put($indexFile, $currentIndex);
+    
+                /* se comentó estp porque no se recuerda porque se hizo
+                if ($customer_type == 'I’m an Individual / Private Person') {
+                    $inquiry_data['assigned_user_id'] = 2731; // asignar a felipe
+                } else {
+                    $inquiry_data['assigned_user_id'] = $selectedUserId;
+                }
+                */
             }
-            */
 
             $inquiry_data['assigned_user_id'] = $selectedUserId;
 

@@ -39,17 +39,21 @@ class WebQuotationContactCreated extends Mailable
 
         $emails_to = [];
         if (!config('app.debug')) {
-            $emails_to = [
-                // config('services.copymail.mail_1'),
-                config('services.copymail.mail_2'),
-                'nicholas.herrera@lacship.com',
-                'stephanie.buitrago@lacship.com',
-                'fredy.arias@lacship.com',
-                'brian.carrillo@lacship.com',
-                'cris.valencia@lacship.com',
-                'juan.carlos@lacship.com',
-                'felipe.munoz@lacship.com',
-            ];
+            if ($this->data['inquiry']['subject'] == 'Report suspected fraud or brand impersonation') {
+                $emails_to = ['fraud@lacship.com'];
+            } else {
+                $emails_to = [
+                    // config('services.copymail.mail_1'),
+                    config('services.copymail.mail_2'),
+                    'nicholas.herrera@lacship.com',
+                    'stephanie.buitrago@lacship.com',
+                    'fredy.arias@lacship.com',
+                    'brian.carrillo@lacship.com',
+                    'cris.valencia@lacship.com',
+                    'juan.carlos@lacship.com',
+                    'felipe.munoz@lacship.com',
+                ];
+            }
         }
 
         sendMailApiLac(

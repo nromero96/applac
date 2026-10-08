@@ -311,6 +311,7 @@ class QuotationController extends Controller
         $users_selected_dropdown_quotes_value = $users_selected_dropdown_quotes->value;
         $users_selected_dropdown_quotes_value = preg_replace('/["\[\]]/', '', $users_selected_dropdown_quotes->value);
         $dropdownUserIds = explode(",", $users_selected_dropdown_quotes_value);
+        $dropdownUserIds[] = "31"; // agregamos a luis para el contact form
         if (Auth::user()->hasRole('Administrator')) {
             $users = User::whereIn('id', $dropdownUserIds)->get();
         } elseif (Auth::user()->hasRole('Leader')) {
@@ -649,6 +650,7 @@ class QuotationController extends Controller
         $users_selected_dropdown_quotes_value = $users_selected_dropdown_quotes->value;
         $users_selected_dropdown_quotes_value = preg_replace('/["\[\]]/', '', $users_selected_dropdown_quotes->value);
         $dropdownUserIds = explode(",", $users_selected_dropdown_quotes_value);
+        $dropdownUserIds[] = "31"; // agregamos a luis para el contact form
         $users = User::whereIn('id', $dropdownUserIds)->get();
 
         // get users for assign
