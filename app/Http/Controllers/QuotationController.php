@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TypeInquiry;
+use App\Enums\TypeModeTransport;
 use App\Enums\TypeProcessFor;
 use App\Enums\TypeStatus;
 use App\Exports\InquiriesExport;
@@ -63,6 +64,7 @@ class QuotationController extends Controller
         $assignedto = request()->query('assignedto');
         $rating = request()->query('rating');
         $tag = request()->query('tag');
+        $transportMode = request()->query('transportMode');
         $daterequest = request()->query('daterequest');
         $search = request()->query('search');
 
@@ -78,6 +80,8 @@ class QuotationController extends Controller
             'Hot Deal',
             'Potential Lead',
         ];
+
+        $transports = TypeModeTransport::options();
 
         // lista de cotizaciones para el usuario logueado si es Customer
         $quotations = Quotation::select(
@@ -148,7 +152,7 @@ class QuotationController extends Controller
         }
 
         // Aplicar filtros de búsqueda y fecha si hay términos de búsqueda y/o fecha solicitada
-        $quotations->where(function($query) use ($search, $type_inquiry, $result, $status, $source, $rating, $tag, $assignedto, $daterequest) {
+        $quotations->where(function($query) use ($search, $type_inquiry, $result, $status, $source, $rating, $tag, $transportMode, $assignedto, $daterequest) {
 
             // Aplicar type_inquiry si está presente
             if (!empty($type_inquiry)) {
@@ -230,6 +234,16 @@ class QuotationController extends Controller
 
                 $query->whereIn('quotations.id', $items_result);
                 
+            }
+
+            // mode_of_transport
+            if (!empty($transportMode)) {
+                //la data puede venir en un array
+                if(is_array($transportMode)){
+                    $query->whereIn('quotations.mode_of_transport', $transportMode);
+                } else {
+                    $query->where('quotations.mode_of_transport', $transportMode);
+                }
             }
 
             // Aplicar assigned-to si está presente
@@ -507,6 +521,7 @@ class QuotationController extends Controller
             ->with('listresults', $listresults)
             ->with('listtypeinquiries', $listtypeinquiries)
             ->with('tags', $tags)
+            ->with('transports', $transports)
             ->with('qty_auto_quoted', $qty_auto_quoted);
     }
 

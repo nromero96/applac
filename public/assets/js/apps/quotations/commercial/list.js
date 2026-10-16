@@ -255,6 +255,7 @@ function submitSearch() {
     // Limpiar los checkboxes anteriores
     formData.delete('rating[]');
     formData.delete('tag[]');
+    formData.delete('transportMode[]');
 
     // Obtener los valores de los inputs dentro del formulario y añadirlos a formData
     const inputs = document.getElementById('form-search').querySelectorAll('input');
