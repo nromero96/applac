@@ -33,6 +33,8 @@ use App\Models\QuotePendingEmail;
 use Carbon\Carbon;
 
 use App\Models\FeaturedQuotation;
+use App\Models\ScheduledQuotation;
+use App\Models\TaggedQuotation;
 use App\Models\UnreadQuotation;
 use Illuminate\Support\Facades\Auth;
 
@@ -60,6 +62,7 @@ class QuotationController extends Controller
         $source = request()->query('source');
         $assignedto = request()->query('assignedto');
         $rating = request()->query('rating');
+        $tag = request()->query('tag');
         $daterequest = request()->query('daterequest');
         $search = request()->query('search');
 
@@ -67,6 +70,14 @@ class QuotationController extends Controller
         $order_status = request()->query('order-status');
 
         $export = request()->query('export');
+
+        $tags = [
+            'High Priority',
+            'Medium Priority',
+            'Low Priority',
+            'Hot Deal',
+            'Potential Lead',
+        ];
 
         // lista de cotizaciones para el usuario logueado si es Customer
         $quotations = Quotation::select(
@@ -137,7 +148,7 @@ class QuotationController extends Controller
         }
 
         // Aplicar filtros de búsqueda y fecha si hay términos de búsqueda y/o fecha solicitada
-        $quotations->where(function($query) use ($search, $type_inquiry, $result, $status, $source, $rating, $assignedto, $daterequest) {
+        $quotations->where(function($query) use ($search, $type_inquiry, $result, $status, $source, $rating, $tag, $assignedto, $daterequest) {
 
             // Aplicar type_inquiry si está presente
             if (!empty($type_inquiry)) {
@@ -156,7 +167,11 @@ class QuotationController extends Controller
 
             // Aplicar status si está presente
             if (!empty($status)) {
-                $query->where('quotations.status', $status);
+                if ($status !== 'Auto-quoted') {
+                    $query->where('quotations.status', $status);
+                } else {
+                    $query->where('quotations.auto_quoted', true);
+                }
             } else {
                 // Si no se ha especificado un estado, excluir las cotizaciones con estado 'Deleted'
                 $query->where('quotations.status', '!=', 'Deleted');
@@ -184,6 +199,37 @@ class QuotationController extends Controller
                 } else {
                     $query->where('quotations.rating', $rating);
                 }
+            }
+
+            // tags
+            if (!empty($tag)) {
+                $items_result = [];
+
+                if (is_array($tag)) {
+
+                } else {
+
+                }
+                $featured = FeaturedQuotation::select('id', 'quotation_id', 'priority')
+                    ->where('user_id', auth()->id())
+                    ->whereIn('priority', $tag);
+
+                $tagged = TaggedQuotation::select('id', 'quotation_id', 'priority')
+                    ->where('user_id', auth()->id())
+                    ->whereIn('priority', $tag);
+
+                $scheduled = ScheduledQuotation::select('id', 'quotation_id', 'priority')
+                    ->where('user_id', auth()->id())
+                    ->whereIn('priority', $tag)
+                    ->unionAll($featured)
+                    ->unionAll($tagged);
+
+                $result = $scheduled->get();
+
+                $items_result = $result->pluck('quotation_id');
+
+                $query->whereIn('quotations.id', $items_result);
+                
             }
 
             // Aplicar assigned-to si está presente
@@ -265,6 +311,7 @@ class QuotationController extends Controller
         $users_selected_dropdown_quotes_value = $users_selected_dropdown_quotes->value;
         $users_selected_dropdown_quotes_value = preg_replace('/["\[\]]/', '', $users_selected_dropdown_quotes->value);
         $dropdownUserIds = explode(",", $users_selected_dropdown_quotes_value);
+        $dropdownUserIds[] = "31"; // agregamos a luis para el contact form
         if (Auth::user()->hasRole('Administrator')) {
             $users = User::whereIn('id', $dropdownUserIds)->get();
         } elseif (Auth::user()->hasRole('Leader')) {
@@ -445,10 +492,22 @@ class QuotationController extends Controller
 
         }
 
-
+        // qty auto-quoted
+        $qty_auto_quoted = Quotation::where('quotations.auto_quoted', true)->count();
 
         $data['listforpage'] = $listforpage;
-        return view('pages.quotations.index')->with($data)->with('quotations', $quotations)->with('users', $users)->with('listsources', $listsources)->with('listratings', $listratings)->with('totalQuotation', $totalQuotation)->with('liststatus', $liststatus)->with('listresults', $listresults)->with('listtypeinquiries', $listtypeinquiries);
+        return view('pages.quotations.index')
+            ->with($data)
+            ->with('quotations', $quotations)
+            ->with('users', $users)
+            ->with('listsources', $listsources)
+            ->with('listratings', $listratings)
+            ->with('totalQuotation', $totalQuotation)
+            ->with('liststatus', $liststatus)
+            ->with('listresults', $listresults)
+            ->with('listtypeinquiries', $listtypeinquiries)
+            ->with('tags', $tags)
+            ->with('qty_auto_quoted', $qty_auto_quoted);
     }
 
     public function onlineregister(Request $request){
@@ -591,6 +650,7 @@ class QuotationController extends Controller
         $users_selected_dropdown_quotes_value = $users_selected_dropdown_quotes->value;
         $users_selected_dropdown_quotes_value = preg_replace('/["\[\]]/', '', $users_selected_dropdown_quotes->value);
         $dropdownUserIds = explode(",", $users_selected_dropdown_quotes_value);
+        $dropdownUserIds[] = "31"; // agregamos a luis para el contact form
         $users = User::whereIn('id', $dropdownUserIds)->get();
 
         // get users for assign
@@ -613,6 +673,12 @@ class QuotationController extends Controller
 
         $members = $members->get();
 
+        // init note
+        $log_init = QuotationNote::where([
+            ['quotation_id', $quotation->id],
+            ['type', 'init'],
+        ])->first();
+
         //verificate if quotation is assigned to user logged or is Administator
         return view('pages.quotations.show')
                     ->with($data)
@@ -622,7 +688,8 @@ class QuotationController extends Controller
                     ->with('quotation_documents', $quotation_documents)
                     ->with('users', $users)
                     ->with('reason_unqualified', $reason_unqualified)
-                    ->with('members', $members);
+                    ->with('members', $members)
+                    ->with('log_init', $log_init);
         /*
         if (
             $quotation->processed_by_user_id == auth()->id() ||
@@ -683,6 +750,7 @@ class QuotationController extends Controller
 
         // Obtener las notas de cotización
         $quotation_notes = QuotationNote::where('quotation_id', $id)
+            ->where('type', '!=', 'init')
             ->join('users', 'quotation_notes.user_id', '=', 'users.id')
             ->leftJoin('users as U', 'quotation_notes.processed_by_user_id', '=', 'U.id')
             ->select('quotation_notes.*', 'users.name as user_name', 'users.lastname as user_lastname', 'U.name as processed_user_name', 'U.lastname as processed_user_lastname')

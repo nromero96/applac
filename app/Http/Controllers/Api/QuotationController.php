@@ -20,6 +20,7 @@ use App\Models\Country;
 use App\Models\Setting;
 use App\Models\UnreadQuotation;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -148,6 +149,9 @@ class QuotationController extends Controller
             $assigned_user = optional(User::find($quotation->assigned_user_id))->only('name', 'lastname');
             $assigned_user_full_name = $assigned_user ? $assigned_user['name'] . ' ' . $assigned_user['lastname'] : 'Not assigned';
             $assigned_user_mail = optional(User::find($quotation->assigned_user_id))->email;
+
+            // create init inquiry note
+            init_inquiry_note($quotation);
 
             // set quoation as unread
             if ($assigned_user) {
@@ -282,6 +286,9 @@ class QuotationController extends Controller
             $assigned_user_full_name = $assigned_user ? $assigned_user['name'] . ' ' . $assigned_user['lastname'] : 'Not assigned';
             $assigned_user_mail = optional(User::find($quotation->assigned_user_id))->email;
 
+            // create init inquiry note
+            init_inquiry_note($quotation);
+
             // set quoation as unread
             if ($assigned_user) {
                 UnreadQuotation::create([
@@ -404,6 +411,9 @@ class QuotationController extends Controller
 
                 // auto assigned user / send auto email
                 rateQuotation($inquiry->id);
+                // create init inquiry note
+                init_inquiry_note($inquiry);
+                
                 try {
                     //si hay archivos adjuntos obtenemos los links
                     $quotation_documents = QuotationDocument::where('quotation_id', $inquiry->id)->get();
@@ -496,35 +506,48 @@ class QuotationController extends Controller
             ];
 
             // asignar usuario
-            if ($department_id == 1) { // SEO DEPT
-                $stephanieId = 2733; // Stephanie, temporal
-                $users_auto_assigned_quotes = Setting::where('key', 'users_auto_assigned_quotes')->first()->value;
-                $userIds = array_map('intval', json_decode($users_auto_assigned_quotes));
-                $userIds[] = $stephanieId;
-            } elseif ($department_id == 2) { // AGT DEPT
-                $users = User::select('id')
-                    ->where('department_id', $department_id)
-                    ->where('status', 'active')
-                    ->get()
-                ;
-                $userIds = $users->pluck('id');
-            }
-            $indexFile = 'current_index_contact_dpto_' . $department_id . '.txt';
-            $currentIndex = (int)Storage::get($indexFile);
-            if ($currentIndex >= count($userIds)) {
-                $currentIndex = 0;
-            }
-            $selectedUserId = $userIds[$currentIndex];
-            $currentIndex++;
-            Storage::put($indexFile, $currentIndex);
-
-            if ($customer_type == 'I’m an Individual / Private Person') {
-                $inquiry_data['assigned_user_id'] = 2731; // asignar a felipe
+            if ($subject == 'Report suspected fraud or brand impersonation') {
+                $user_larias_id = 31; // Asignado a Luis Arias
+                $selectedUserId = $user_larias_id;
             } else {
-                $inquiry_data['assigned_user_id'] = $selectedUserId;
+                if ($department_id == 1) { // SEO DEPT
+                    $stephanieId = 2733; // Stephanie, temporal
+                    $users_auto_assigned_quotes = Setting::where('key', 'users_auto_assigned_quotes')->first()->value;
+                    $userIds = array_map('intval', json_decode($users_auto_assigned_quotes));
+                    $userIds[] = $stephanieId;
+                } elseif ($department_id == 2) { // AGT DEPT
+                    $users = User::select('id')
+                        ->where('department_id', $department_id)
+                        ->where('status', 'active')
+                        ->get()
+                    ;
+                    $userIds = $users->pluck('id');
+                    // $userIds[] = 2733; // temporalmente a stephanie
+                }
+                $indexFile = 'current_index_contact_dpto_' . $department_id . '.txt';
+                $currentIndex = (int)Storage::get($indexFile);
+                if ($currentIndex >= count($userIds)) {
+                    $currentIndex = 0;
+                }
+                $selectedUserId = $userIds[$currentIndex];
+                $currentIndex++;
+                Storage::put($indexFile, $currentIndex);
+    
+                /* se comentó estp porque no se recuerda porque se hizo
+                if ($customer_type == 'I’m an Individual / Private Person') {
+                    $inquiry_data['assigned_user_id'] = 2731; // asignar a felipe
+                } else {
+                    $inquiry_data['assigned_user_id'] = $selectedUserId;
+                }
+                */
             }
+
+            $inquiry_data['assigned_user_id'] = $selectedUserId;
 
             $inquiry = Quotation::create($inquiry_data);
+
+            // create init inquiry note
+            init_inquiry_note($inquiry);
 
             // save files
             if ($request->hasFile('files_inquiry')) {
@@ -565,6 +588,97 @@ class QuotationController extends Controller
             Log::error($e);
             return response()->json(['error' => $e->getMessage()], 500);
         }
+    }
+
+    public function rfq_email(Request $request) {
+        $data = $request->validate([
+            'name' => ['required'],
+            'email' => ['required'],
+            'message' => ['required'],
+            'assigned_user_email' => ['required'],
+            'subject' => ['required'],
+        ]);
+
+        // creando el user
+        $user_data = [
+            'name' => $data['name'],
+            'email' => strtolower($data['email']),
+            'source' => 'Other',
+        ];
+        $user = GuestUser::create($user_data);
+
+        // creando el inquiry
+        $inquiry_data = [
+            'status'                => TypeStatus::PENDING->value,
+            'type_inquiry'          => TypeInquiry::RFQ_EMAIL->value,
+            'guest_user_id'         => $user->id,
+            'subject'               => $data['subject'],
+            'cargo_description'     => $data['message'],
+            'date_requested'        => $request->input('date_requested'),
+            'created_at'            => Carbon::now(),
+        ];
+        // buscando user asignado en base al email
+        $user_searched = User::where('email', $data['assigned_user_email'])->first();
+        if ($user_searched) {
+            $inquiry_data['assigned_user_id'] = $user_searched->id;
+        }
+
+        // init log
+
+        $copies = $request->input('copies');
+        $inquiries_created = [];
+        for ($i=0; $i < $copies; $i++) { 
+            $inquiry = Quotation::create($inquiry_data);
+            $inquiries_created[] = $inquiry;
+
+            init_inquiry_note($inquiry);
+
+            // set quoation as unread
+            UnreadQuotation::create([
+                'user_id'       => $user_searched->id,
+                'quotation_id'  => $inquiry->id,
+            ]);
+        }
+
+        // save files
+        if ($request->hasFile('files_inquiry')) {
+            foreach ($request->file('files_inquiry') as $file) {
+                // Nombre único para el archivo
+                $file_name = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '_' . time() . '.' . $file->getClientOriginalExtension();
+                // Mueve el archivo a la carpeta public/uploads/quotation_documents
+                $file->storeAs('public/uploads/quotation_documents', $file_name);
+                // Registrar en la base de datos
+                QuotationDocument::create([
+                    'quotation_id' => $inquiry->id,
+                    'document_path' => $file_name,
+                ]);
+            }
+        }
+
+        return response()->json([
+            'message' => 'RFQ Email saved',
+            'request' => $request->all(),
+            'user' => $user,
+            'inquiries' => $inquiries_created,
+        ]);
+    }
+
+    public function assigned_users() {
+        // users
+        $users = User::select('id', 'department_id', 'name', 'lastname', 'email')
+            ->where('status', 'active')
+            ->where('department_id', '!=', null)
+            ->with('department:id,name')
+            ->orderBy('name')
+            ->get();
+
+        // agrupando en dptos
+        $user_dept = [];
+        foreach ($users as $user) {
+            $user_dept[$user['department']['name']][] = $user;
+        }
+
+        return response()->json($user_dept);
     }
 
     /**

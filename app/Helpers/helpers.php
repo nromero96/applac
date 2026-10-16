@@ -1479,6 +1479,7 @@ if (!function_exists('rateQuotationAgentWeb')) {
             }
         }
 
+        // $assigned_user_id = 2733; // temporalmente a stephanie
         $quotation->assigned_user_id = $assigned_user_id;
         $quotation->save();
 
@@ -1579,5 +1580,23 @@ if (!function_exists('auto_assign_processing')) {
             ->first()
             ;
         return $result->user_id;
+    }
+}
+
+function init_inquiry_note(Quotation $inquiry) {
+    Log::info('ID inquiry init note: ' . $inquiry->id);
+    $user = User::select('id', 'name', 'lastname')->where('id', $inquiry->assigned_user_id)->first();
+    $userName = $user ? "{$user->name} {$user->lastname}" : null;
+    if ($userName) {
+        QuotationNote::create([
+            'quotation_id' => $inquiry->id, 
+            'type' => 'init',
+            'note' => json_encode([
+                'type' => $inquiry->type_inquiry,
+                'user_id' => $inquiry->assigned_user_id,
+                'user_name' => $userName,
+            ]),
+            'user_id' => 1,
+        ]);
     }
 }
