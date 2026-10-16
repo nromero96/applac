@@ -513,6 +513,9 @@ class QuotationController extends Controller
     public function onlineregister(Request $request){
         // redireccion al nuevo formulario de la web
         return redirect()->away(config('services.url_quote_personal'), 301);
+    }
+
+    public function onlineregisterTest(Request $request){
 
         if ($request->has('source')) {
             session(['source' => $request->query('source')]);

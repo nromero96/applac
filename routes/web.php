@@ -79,6 +79,7 @@ Route::get('getWhitelistData/{serviceCategoryId}', [SupplierController::class, '
 
 //quotation
 Route::get('quotations-onlineregister', [QuotationController::class, 'onlineregister'])->name('quotations.onlineregister');
+Route::get('quotations-onlineregister-test', [QuotationController::class, 'onlineregisterTest'])->name('quotations.onlineregister.test');
 Route::post('quotationsonlinestore', [QuotationController::class, 'onlinestore'])->name('quotationsonlinestore');
 
 //verify email registration user
