@@ -364,7 +364,7 @@
                                             </ul>
                                         </div>
 
-                                        @if(request('assignedto') != '' || request('result')!= '' || request('status')!= '' || request('source') != '' || request('rating') != '' || request('tag') != '')
+                                        @if(request('assignedto') != '' || request('result')!= '' || request('status')!= '' || request('source') != '' || request('rating') != '' || request('tag') != '' || request('transportMode') != '')
                                             <a href="{{ route('quotations.index') }}" class="ms-0 text-primary btn-clearfilter">
                                                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                                                     <path d="M18 6 6 18"></path>
