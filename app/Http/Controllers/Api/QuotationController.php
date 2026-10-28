@@ -389,7 +389,7 @@ class QuotationController extends Controller
                         'qty'                                   => 1,
                         'package_type'                          => $item['vehicle_type'],
                         'cargo_description'                     => $item['description'],
-                        'electric_vehicle'                      => $item['is_electric'] ? 'yes' : 'no',
+                        'electric_vehicle'                      => filter_var($item['is_electric'], FILTER_VALIDATE_BOOLEAN) ? 'yes' : 'no',
                         'length'                                => $item['length'],
                         'width'                                 => $item['width'],
                         'height'                                => $item['height'],
