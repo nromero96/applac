@@ -507,10 +507,10 @@ class QuotationController extends Controller
                 $selectedUserId = $user_larias_id;
             } else {
                 if ($department_id == 1) { // SEO DEPT
-                    $stephanieId = 2733; // Stephanie, temporal
+                    // $stephanieId = 2733; // Stephanie, temporal
                     $users_auto_assigned_quotes = Setting::where('key', 'users_auto_assigned_quotes')->first()->value;
                     $userIds = array_map('intval', json_decode($users_auto_assigned_quotes));
-                    $userIds[] = $stephanieId;
+                    // $userIds[] = $stephanieId;
                 } elseif ($department_id == 2) { // AGT DEPT
                     $users = User::select('id')
                         ->where('department_id', $department_id)
