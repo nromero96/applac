@@ -1471,18 +1471,18 @@ if (!function_exists('rateQuotationAgentWeb')) {
                         $q->where('name', 'Quoter');
                     });
             })
-            ->orWhere('id', 2733) // temp: stephanie reeamplaza juan carlos de agents
+            // ->orWhere('id', 2733) // temp: stephanie reeamplaza juan carlos de agents
             ->get();
 
         // temp: stephanie reeamplaza juan carlos de agents - BEGIN
-        $countries = ["12","47","65","90","97","101","142","169","176","177","180","181","205"];
+        /*$countries = ["12","47","65","90","97","101","142","169","176","177","180","181","205"];
         $countries_ext  = ["2","3","5","7","8","11","12","19","20","23","24","25","27","33","37","38","40","42","47","48","49","50","55","57","59","60","65","66","67","68","69","71","72","75","76","79","82","84","85","86","88","90","91","92","93","97","100","101","104","106","107","108","109","110","113","117","120","124","125","126","127","129","131","132","138","142","145","147","148","150","154","155","157","159","169","171","175","176","177","180","181","184","185","186","187","189","191","193","195","196","197","198","201","203","204","205","207","211","212","214","218","223","225","228","231","234","237","239","240","244"];
         $agent_users->each(function ($user) use ($countries, $countries_ext) {
             if ($user->id === 2733) {
                 $user->priority_countries     = $countries;
                 $user->priority_countries_ext = $countries_ext;
             }
-        });
+        });*/
         // // temp: stephanie reeamplaza juan carlos de agents - END
 
         Log::info('location . ' . $location);

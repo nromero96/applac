@@ -518,7 +518,7 @@ class QuotationController extends Controller
                         ->get()
                     ;
                     $userIds = $users->pluck('id');
-                    $userIds[] = 2733; // temporalmente a stephanie que reemplaza a juan carlos
+                    //$userIds[] = 2733; // temporalmente a stephanie que reemplaza a juan carlos
                 }
                 $indexFile = 'current_index_contact_dpto_' . $department_id . '.txt';
                 $currentIndex = (int)Storage::get($indexFile);
