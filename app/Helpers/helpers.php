@@ -1147,67 +1147,53 @@ if (!function_exists('rateQuotationWeb')) {
                 }
             }
 
-            //ver si la cotización cumple con 4 y 5 rating
             Log::info('shipment_ready_date #' . $quotation->id . ': '. $quotation->shipment_ready_date . ', rating: ' . $rating);
-            /*
-                if($rating >= 4 && $quotation->shipment_ready_date == 'Ready to ship now') {
-                    // usuarios temporalmente
-                    $stephanieId = 2733;
-                    // $nicholasId  = 3;
-                    $counterFile = 'quotations_rating_4-5.txt';
-                    $counter = (int)Storage::get($counterFile);
-                    // Patrón S-S-S-S-N
-                    // if ($counter < 4) {
-                    //     $quotation->assigned_user_id = $stephanieId;
-                    // } else {
-                    //     $quotation->assigned_user_id = $nicholasId;
-                    // }
 
-                    // ahora todos llegarían a stephanie
-                    $quotation->assigned_user_id = $stephanieId;
+            if ($rating >= 4 && $rating <= 5) {
+                // Ventana móvil por fecha de creación; cada nivel se cuenta por separado.
+                $ratingEvaluationDays = 14;
+                $now = Carbon::now();
+                $ratingCounts = Quotation::whereIn('assigned_user_id', $userIdsArray)
+                    ->where('rating', $rating)
+                    ->whereBetween('created_at', [$now->copy()->subDays($ratingEvaluationDays), $now])
+                    ->where('id', '!=', $quotation->id)
+                    ->selectRaw('assigned_user_id, COUNT(*) as inquiry_count')
+                    ->groupBy('assigned_user_id')
+                    ->pluck('inquiry_count', 'assigned_user_id')
+                    ->all();
 
-                    // Incrementar contador (0 a 4) y reiniciar
-                    $counter = ($counter + 1) % 5;
-                    Storage::put($counterFile, $counter);
-
-                    $quotation->save();
-                    return $rating;
-                    // $userQuotationFourRatingCounts = [];
-                    // $now = Carbon::now();
-                    // $yesterday = $now->copy()->subDay();
-                    // foreach ($userIds as $userId) {
-                    //     $userQuotationFourRatingCounts[$userId] = Quotation::where('assigned_user_id', $userId)
-                    //     ->where('rating', '>=', 4)
-                    //     ->whereBetween('created_at', [$yesterday, $now])
-                    //     ->count();
-                    // }
-                    // $minCountFourRating = min($userQuotationFourRatingCounts);
-                    // $usersWithMinCountFourRating = array_filter($userQuotationFourRatingCounts, function($count) use ($minCountFourRating) {
-                    //     return $count == $minCountFourRating;
-                    // });
-                    // $minUserIdFourRating = array_rand($usersWithMinCountFourRating);
-                    // $quotation->assigned_user_id = $minUserIdFourRating;
-                    // $quotation->save();
-                    // return $rating;
-                // } else if($rating < 4){
-                // if ($rating >= 3 && $rating <= 3.5) {
-                } else {
-                    
+                // Incluir usuarios sin inquiries de este nivel. No se filtra por status.
+                $userRatingCounts = array_fill_keys($userIdsArray, 0);
+                foreach ($ratingCounts as $userId => $count) {
+                    $userRatingCounts[$userId] = (int) $count;
                 }
-            */
+                $minCount = min($userRatingCounts);
 
-            // ajuste
-            $indexFile = 'current_index.txt';
-            $currentIndex = (int)Storage::get($indexFile);
-            if ($currentIndex >= count($userIds)) {
-                $currentIndex = 0;
+                // Desempatar entre los de menor carga con la secuencia del mismo nivel.
+                $indexFile = 'current_index_rating_' . $rating . '.txt';
+                $currentIndex = Storage::exists($indexFile) ? (int) Storage::get($indexFile) : 0;
+                $currentIndex %= count($userIds);
+                for ($offset = 0; $offset < count($userIds); $offset++) {
+                    $selectedIndex = ($currentIndex + $offset) % count($userIds);
+                    $selectedUserId = $userIds[$selectedIndex];
+                    if ($userRatingCounts[$selectedUserId] === $minCount) {
+                        $quotation->assigned_user_id = $selectedUserId;
+                        Storage::put($indexFile, ($selectedIndex + 1) % count($userIds));
+                        break;
+                    }
+                }
+            } else {
+                // Secuencia independiente para 3–3.5; conservar la de ratings inferiores.
+                $indexFile = ($rating >= 3 && $rating <= 3.5)
+                    ? 'current_index_rating_3-3.5.txt'
+                    : 'current_index.txt';
+                $currentIndex = Storage::exists($indexFile) ? (int) Storage::get($indexFile) : 0;
+                if ($currentIndex >= count($userIds)) {
+                    $currentIndex = 0;
+                }
+                $quotation->assigned_user_id = $userIds[$currentIndex];
+                Storage::put($indexFile, $currentIndex + 1);
             }
-            // Obtén el usuario en el índice actual
-            $selectedUserId = $userIds[$currentIndex];
-            $quotation->assigned_user_id = $selectedUserId;
-            $currentIndex++;
-            Storage::put($indexFile, $currentIndex);
-            // .ajuste
 
             $quotation->save();
 
